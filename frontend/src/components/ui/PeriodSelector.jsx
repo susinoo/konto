@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Calendar, ChevronDown, X } from "lucide-react";
+import { Calendar, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiFetch } from "../../services/api";
 import { monthName } from "../../utils/format";
+import Dialog from "./Dialog";
+import Select from "./Select";
 
 const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -92,84 +94,56 @@ export default function PeriodSelector({
       </button>
 
       {sheetOpen && (
-        <>
+        <Dialog
+          title={isYearOnly ? t("period.selectYear") : t("period.selectPeriod")}
+          onClose={() => setSheetOpen(false)}
+        >
+          <div className={isYearOnly ? "space-y-3" : "grid grid-cols-2 gap-3"}>
+            <div>
+              <label className="block type-label text-gray-500 dark:text-gray-400 mb-1">
+                {t("period.year")}
+              </label>
+              <Select
+                value={draftYear}
+                onChange={(e) => setDraftYear(Number(e.target.value))}
+                className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 outline-none"
+              >
+                {yearsToDisplay.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            {!isYearOnly && (
+              <div>
+                <label className="block type-label text-gray-500 dark:text-gray-400 mb-1">
+                  {t("period.month")}
+                </label>
+                <Select
+                  value={draftMonth}
+                  onChange={(e) => setDraftMonth(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 outline-none capitalize"
+                >
+                  {monthsToDisplay.map((m) => (
+                    <option key={m} value={m}>
+                      {monthName(m)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
-            className="fixed inset-0 bg-black/40 z-40"
-            onClick={() => setSheetOpen(false)}
-            aria-label={t("common.close")}
-          />
-
-          {/* Centered dialog. The wrapper lets taps through to the backdrop
-              (pointer-events-none); only the panel catches them. */}
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
-            role="dialog"
-            aria-modal="true"
+            onClick={applyPeriod}
+            className="mt-4 w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 rounded-2xl transition-colors"
           >
-            <div className="pointer-events-auto w-full max-w-sm max-h-[85dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-3xl border border-gray-200 dark:border-gray-700 shadow-2xl p-4">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="type-section text-gray-900 dark:text-white">
-                  {isYearOnly ? t("period.selectYear") : t("period.selectPeriod")}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setSheetOpen(false)}
-                  className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                  aria-label={t("common.close")}
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className={isYearOnly ? "space-y-3" : "grid grid-cols-2 gap-3"}>
-                <div>
-                  <label className="block type-label text-gray-500 dark:text-gray-400 mb-1">
-                    {t("period.year")}
-                  </label>
-                  <select
-                    value={draftYear}
-                    onChange={(e) => setDraftYear(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 outline-none"
-                  >
-                    {yearsToDisplay.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {!isYearOnly && (
-                  <div>
-                    <label className="block type-label text-gray-500 dark:text-gray-400 mb-1">
-                      {t("period.month")}
-                    </label>
-                    <select
-                      value={draftMonth}
-                      onChange={(e) => setDraftMonth(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 outline-none capitalize"
-                    >
-                      {monthsToDisplay.map((m) => (
-                        <option key={m} value={m}>
-                          {monthName(m)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={applyPeriod}
-                className="mt-4 w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 rounded-2xl transition-colors"
-              >
-                {t("period.apply")}
-              </button>
-            </div>
-          </div>
-        </>
+            {t("period.apply")}
+          </button>
+        </Dialog>
       )}
     </>
   );

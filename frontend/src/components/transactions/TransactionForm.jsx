@@ -5,6 +5,7 @@ import { apiFetch, readJson } from "../../services/api";
 import { parseAmountToCents } from "../../utils/money";
 import { currencySymbol, todayIso } from "../../utils/format";
 import { errorMessage } from "../../utils/errors";
+import Select from "../ui/Select";
 
 const INITIAL_FORM = {
   date: "",
@@ -32,16 +33,21 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
 
-  useEffect(() => {
+  const loadCategories = () =>
     apiFetch("/api/categories")
       .then((res) => res.json())
       .then((data) => {
-        if (data?.length > 0) {
-          setCategories(data);
-          setForm((prev) => (prev.categoryName ? prev : { ...prev, categoryName: data[0].name }));
-        }
+        if (data?.length > 0) setCategories(data);
+        return data;
       })
       .catch((err) => console.error("Failed to load categories:", err));
+
+  useEffect(() => {
+    loadCategories().then((data) => {
+      if (data?.length > 0) {
+        setForm((prev) => (prev.categoryName ? prev : { ...prev, categoryName: data[0].name }));
+      }
+    });
 
     apiFetch("/api/accounts")
       .then((res) => res.json())
@@ -129,6 +135,11 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
         });
         setTimeout(() => setMessage({ text: "", type: "" }), 3000);
       } else {
+        // The list is stale: reload it and have the user choose again.
+        if (result?.code === "UNKNOWN_CATEGORY") {
+          await loadCategories();
+          setForm((prev) => ({ ...prev, categoryName: "" }));
+        }
         setMessage({
           text: errorMessage(result, isTransfer ? "transfers.saveFailed" : "transactionForm.saveFailed"),
           type: "error",
@@ -234,7 +245,7 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
                 <label className="block type-label text-gray-700 dark:text-gray-300 mb-1">
                   {t(labelKey)}
                 </label>
-                <select
+                <Select
                   required
                   className={SELECT_CLASS}
                   value={form[field]}
@@ -245,7 +256,7 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
                       {account.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             ))}
           </div>
@@ -255,7 +266,7 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
               <label className="block type-label text-gray-700 dark:text-gray-300 mb-1">
                 {t("transactionForm.account")}
               </label>
-              <select
+              <Select
                 required
                 className={SELECT_CLASS}
                 value={form.accountId}
@@ -266,7 +277,7 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
                     {account.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )
         )}
@@ -282,28 +293,22 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
                 className="absolute left-3 w-3 h-3 rounded-full shadow-inner z-10 pointer-events-none"
                 style={{ backgroundColor: selectedCategoryColor }}
               />
-              <select
+              <Select
                 required
-                className="w-full pl-9 pr-10 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none appearance-none"
+                containerClassName="w-full"
+                className="w-full pl-9 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 outline-none"
                 value={form.categoryName}
                 onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
                 disabled={categories.length === 0}
               >
+                {/* Without it the select would display the first category. */}
+                {!form.categoryName && <option value="">—</option>}
                 {categories.map((category) => (
                   <option key={category.id} value={category.name}>
                     {category.name}
                   </option>
                 ))}
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
-                <svg
-                  className="fill-current h-4 w-4"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 20 20"
-                >
-                  <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                </svg>
-              </div>
+              </Select>
             </div>
           </div>
         )}

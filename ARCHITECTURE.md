@@ -99,7 +99,11 @@ Each user can have several accounts. **Categories are per user, not per account*
 
 Each category has a `type`, `income` or `expense`, chosen at creation and immutable afterwards (only `name` and `color` can be changed). A user can have any number of income categories.
 
-**The type is frozen on each transaction.** When a transaction is created or replaced, its type is resolved from the chosen category (`getCategoryType`) and written on the row. Likewise, `category_name` is a snapshot of the name rather than a live reference. Renaming or deleting a category therefore never changes past transactions.
+**The type is frozen on each transaction.** When a transaction is created, its type is resolved from the chosen category (`getCategoryType`) and written on the row. Likewise, `category_name` is a snapshot of the name rather than a live reference. Renaming or deleting a category therefore never changes past transactions, and a transaction whose category name no longer exists is a normal state.
+
+`PUT /api/transactions/:id` keeps the stored type as long as the request sends the saved `categoryName`, even if that category has since been renamed, deleted or re-created with the other type. Only a different name is looked up, and the row takes that category's type. A name the user has no category for answers `400 UNKNOWN_CATEGORY`, on `POST` as on `PUT`.
+
+In the edit form, a saved category that no longer exists stays selected as an extra option marked as such. On `UNKNOWN_CATEGORY` (a stale page) both forms reload the category list.
 
 All aggregations compare `transactions.type`, never a category name. Breakdown rows include `type`, so the frontend can split income from expenses dynamically.
 
@@ -182,6 +186,8 @@ JSON bodies are capped at 100 kB. Malformed JSON returns `INVALID_JSON` (400), a
 ## Frontend
 
 A single-page app with `react-router`. The `Dashboard` route loads eagerly; `Transactions`, `Analytics` and `Settings` are lazy-loaded via `React.lazy` in [App.jsx](frontend/src/App.jsx), which keeps the initial bundle small (`Analytics` pulls in `recharts`). Every backend call goes through [frontend/src/services/api.js](frontend/src/services/api.js): `apiFetch` always sends `credentials: "include"`, throws `NOT_AUTHORIZED` on 401 and leaves the logout to the caller; `readJson` handles empty `204` bodies. Styling uses Tailwind 4; dark mode follows the system theme. The UI is designed **mobile first** (reference: iPhone 15 Pro, 393×852): `viewport-fit=cover` with the `pt-safe` / `pb-safe` / `sheet-panel` utilities in `index.css` keeps the header, the bottom bar and bottom sheets clear of the notch and the home indicator; long names wrap instead of being truncated; amounts are typed in text inputs with `inputMode="decimal"` so iOS shows the locale's decimal key. Text sizes come from a small set of **type roles** in `index.css` (`type-section`, `type-row-title`, `type-amount`, `type-secondary`, `type-label`, `type-caption`), the same on every page; on phones the underlying scale follows iOS (17/15/13 px).
+
+**Dialogs and selects** use the components in `frontend/src/components/ui/`, never `window.confirm`, `alert` or a bare `<select>`. `ConfirmDeleteDialog` asks before a deletion, stays open while the request runs and shows why it failed; `MessageDialog` reports any other failure that has no inline place; both are built on `Dialog` (portal, Escape and backdrop, focus handling). `Select` is a native `<select>`, so phones keep their system picker, with the app's chevron: `className` styles the select, `containerClassName` its wrapper.
 
 Shared helpers live in `frontend/src/utils/`: `money.js` (cents ↔ input values), `format.js` (locale-aware amounts, dates and month names), `errors.js` (translated API errors).
 

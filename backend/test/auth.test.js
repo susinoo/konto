@@ -112,7 +112,7 @@ test("account deletion removes the data and invalidates every session", async ()
   const deviceB = await login(app, "bob", "password123");
   await deviceA
     .post("/api/transactions")
-    .send({ date: "2026-01-10", amountCents: 1000, categoryName: "Bar" })
+    .send({ date: "2026-01-10", amountCents: 1000, categoryName: "Shopping" })
     .expect(201);
 
   const res = await deviceA.post("/api/account/delete").send({ currentPassword: "password123" });
@@ -126,7 +126,7 @@ test("account deletion removes the data and invalidates every session", async ()
   assert.equal((await deviceB.get("/api/transactions")).status, 401);
   const write = await deviceB
     .post("/api/transactions")
-    .send({ date: "2026-01-11", amountCents: 500, categoryName: "Bar" });
+    .send({ date: "2026-01-11", amountCents: 500, categoryName: "Shopping" });
   assert.equal(write.status, 401);
 });
 

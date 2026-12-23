@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { apiFetch, readJson } from "../../services/api";
 import { formatCents, parseAmountToCents } from "../../utils/money";
 import { formatMoney } from "../../utils/format";
-import { errorMessage } from "../../utils/errors";
+import ConfirmDeleteDialog from "../ui/ConfirmDeleteDialog";
+import MessageDialog from "../ui/MessageDialog";
 
 // Account management (add, rename, recolor, edit opening balance, delete),
 // same pattern as CategoryManager. The balance shown is computed by the
@@ -23,6 +24,10 @@ export default function AccountManager() {
 
   const [editingNameId, setEditingNameId] = useState(null);
   const [editName, setEditName] = useState("");
+  // The deletion awaiting confirmation: { id, name, opener }.
+  const [pendingDelete, setPendingDelete] = useState(null);
+  // A failure to report: { body, fallbackKey, opener }.
+  const [notice, setNotice] = useState(null);
   const [editingBalanceId, setEditingBalanceId] = useState(null);
   const [editOpeningBalance, setEditOpeningBalance] = useState("");
 
@@ -48,13 +53,13 @@ export default function AccountManager() {
         body: JSON.stringify(fields),
       });
       if (!res.ok) {
-        alert(errorMessage(await readJson(res), fallbackKey));
+        setNotice({ body: await readJson(res), fallbackKey });
         fetchAccounts();
         return false;
       }
       return true;
     } catch {
-      alert(t("errors.network"));
+      setNotice({ body: null, fallbackKey: "errors.network" });
       fetchAccounts();
       return false;
     }
@@ -62,12 +67,14 @@ export default function AccountManager() {
 
   const handleAddAccount = async (e) => {
     e.preventDefault();
+    // The button is disabled while saving and loses focus: remember it.
+    const opener = e.nativeEvent.submitter;
     if (!newName.trim()) return;
 
     const openingBalanceCents =
       newOpeningBalance === "" ? 0 : parseAmountToCents(newOpeningBalance, { allowNegative: true });
     if (openingBalanceCents === null) {
-      alert(t("errors.INVALID_OPENING_BALANCE"));
+      setNotice({ body: null, fallbackKey: "errors.INVALID_OPENING_BALANCE", opener });
       return;
     }
 
@@ -84,10 +91,10 @@ export default function AccountManager() {
         setAddOpen(false);
         fetchAccounts();
       } else {
-        alert(errorMessage(await readJson(res), "accounts.addFailed"));
+        setNotice({ body: await readJson(res), fallbackKey: "accounts.addFailed", opener });
       }
     } catch {
-      alert(t("errors.network"));
+      setNotice({ body: null, fallbackKey: "errors.network", opener });
     } finally {
       setLoading(false);
     }
@@ -129,18 +136,14 @@ export default function AccountManager() {
     fetchAccounts();
   };
 
-  const handleDeleteAccount = async (id, name) => {
-    if (!window.confirm(t("accounts.confirmDelete", { name }))) return;
-
+  const deletePending = async () => {
     try {
-      const res = await apiFetch(`/api/accounts/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        fetchAccounts();
-      } else {
-        alert(errorMessage(await readJson(res), "accounts.deleteFailed"));
-      }
+      const res = await apiFetch(`/api/accounts/${pendingDelete.id}`, { method: "DELETE" });
+      if (!res.ok) return { body: await readJson(res), fallbackKey: "accounts.deleteFailed" };
+      setPendingDelete(null);
+      fetchAccounts();
     } catch {
-      alert(t("errors.network"));
+      return { body: null, fallbackKey: "errors.network" };
     }
   };
 
@@ -308,7 +311,9 @@ export default function AccountManager() {
             </div>
 
             <button
-              onClick={() => handleDeleteAccount(account.id, account.name)}
+              onClick={(e) =>
+                setPendingDelete({ id: account.id, name: account.name, opener: e.currentTarget })
+              }
               className="p-2 -m-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors shrink-0"
               title={t("common.delete")}
               aria-label={t("common.delete")}
@@ -318,6 +323,19 @@ export default function AccountManager() {
           </div>
         ))}
       </div>
+
+      {pendingDelete && (
+        <ConfirmDeleteDialog
+          title={t("accounts.deleteTitle")}
+          message={t("accounts.confirmDelete", { name: pendingDelete.name })}
+          opener={pendingDelete.opener}
+          onConfirm={deletePending}
+          onClose={() => setPendingDelete(null)}
+        />
+      )}
+      {notice && !pendingDelete && (
+        <MessageDialog error={notice} onClose={() => setNotice(null)} />
+      )}
     </>
   );
 }
