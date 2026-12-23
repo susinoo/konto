@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **Dependency updates** that fix known vulnerabilities: `body-parser` 2.4.0 (server, used by every request body), and the build and development tools `vite` 8.4.0, `minimatch` 11.0.10, `cross-spawn` 7.1.2 and `es-toolkit` 1.54.0 (also bundled into the web app through Recharts).
+
+### Changed
+
+- Minor and patch updates of the other backend and frontend dependencies.
+
 ## [2.0.2] — 2026-11-22
 
 ### Fixed
