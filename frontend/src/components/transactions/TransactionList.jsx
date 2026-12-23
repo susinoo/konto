@@ -7,6 +7,8 @@ import { currencySymbol, decimalSeparator, formatDate, formatMoney } from "../..
 import { errorMessage } from "../../utils/errors";
 import PeriodSelector from "../ui/PeriodSelector";
 import AccountSelector from "../ui/AccountSelector";
+import ConfirmDeleteDialog from "../ui/ConfirmDeleteDialog";
+import Select from "../ui/Select";
 import TransferLabel from "./TransferLabel";
 
 const EMPTY_EDIT_FORM = {
@@ -52,6 +54,9 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_EDIT_FORM);
   const editingTransfer = !!editTarget?.transferId;
+  // Set while the deletion of the edited row awaits confirmation, on top of
+  // the sheet: { opener }.
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   const loadCategories = () =>
     apiFetch("/api/categories")
@@ -104,32 +109,6 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
 
     fetchTransactions();
   }, [selectedYear, selectedMonth, accountId, refreshTrigger]);
-
-  // A transfer is deleted as a whole: both rows, from both accounts.
-  const handleDelete = async (transaction) => {
-    const isTransfer = !!transaction.transferId;
-    if (!window.confirm(t(isTransfer ? "transfers.confirmDelete" : "transactions.confirmDelete")))
-      return;
-
-    try {
-      const endpoint = isTransfer
-        ? `/api/transfers/${transaction.transferId}`
-        : `/api/transactions/${transaction.id}`;
-      const res = await apiFetch(endpoint, { method: "DELETE" });
-      if (res.ok) {
-        setRefreshTrigger((n) => n + 1);
-      } else {
-        alert(
-          errorMessage(
-            await readJson(res),
-            isTransfer ? "transfers.deleteFailed" : "transactions.deleteFailed",
-          ),
-        );
-      }
-    } catch {
-      alert(t("errors.network"));
-    }
-  };
 
   const openEdit = (transaction) => {
     setEditError("");
@@ -227,12 +206,23 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
     }
   };
 
-  const deleteFromEdit = async () => {
-    if (!editTarget) return;
-    // Close first so the UI is never left half-way, then delete.
-    const target = editTarget;
-    closeEdit();
-    await handleDelete(target);
+  // A transfer is deleted as a whole: both rows, from both accounts.
+  const deleteEdited = async () => {
+    const fallbackKey = editingTransfer ? "transfers.deleteFailed" : "transactions.deleteFailed";
+    try {
+      const endpoint = editingTransfer
+        ? `/api/transfers/${editTarget.transferId}`
+        : `/api/transactions/${editTarget.id}`;
+      const res = await apiFetch(endpoint, { method: "DELETE" });
+      if (!res.ok) return { body: await readJson(res), fallbackKey };
+      setPendingDelete(null);
+      setEditOpen(false);
+      setEditTarget(null);
+      setEditError("");
+      setRefreshTrigger((n) => n + 1);
+    } catch {
+      return { body: null, fallbackKey: "errors.network" };
+    }
   };
 
   // The edited row's category may have been renamed or deleted since: it
@@ -463,7 +453,7 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
                     <label className="block type-label text-gray-500 dark:text-gray-400 mb-1">
                       {t(labelKey)}
                     </label>
-                    <select
+                    <Select
                       value={editForm[field]}
                       onChange={(e) => setEditForm((f) => ({ ...f, [field]: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 outline-none"
@@ -473,7 +463,7 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
                           {account.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 ))}
 
@@ -482,7 +472,7 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
                     <label className="block type-label text-gray-500 dark:text-gray-400 mb-1">
                       {t("transactionForm.category")}
                     </label>
-                    <select
+                    <Select
                       value={editForm.categoryName}
                       onChange={(e) => setEditForm((f) => ({ ...f, categoryName: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 outline-none"
@@ -498,7 +488,7 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
                           {category.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 )}
 
@@ -534,7 +524,7 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
                 </div>
 
                 <button
-                  onClick={deleteFromEdit}
+                  onClick={(e) => setPendingDelete({ opener: e.currentTarget })}
                   disabled={editLoading}
                   className="w-full mt-2 py-3 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
@@ -544,6 +534,16 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
             </div>
           </div>
         </>
+      )}
+
+      {pendingDelete && (
+        <ConfirmDeleteDialog
+          title={t(editingTransfer ? "transfers.deleteTitle" : "transactions.deleteTitle")}
+          message={t(editingTransfer ? "transfers.confirmDelete" : "transactions.confirmDelete")}
+          opener={pendingDelete.opener}
+          onConfirm={deleteEdited}
+          onClose={() => setPendingDelete(null)}
+        />
       )}
     </div>
   );

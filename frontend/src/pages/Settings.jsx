@@ -10,6 +10,7 @@ import {
 import { Trans, useTranslation } from "react-i18next";
 import { apiFetch, readJson } from "../services/api";
 import { errorMessage } from "../utils/errors";
+import Select from "../components/ui/Select";
 import { SUPPORTED_LANGUAGES } from "../i18n";
 import CategoryManager from "../components/categories/CategoryManager";
 import AccountManager from "../components/accounts/AccountManager";
@@ -177,7 +178,8 @@ export default function Settings({ user, setAuth }) {
           <label className="flex items-center gap-2 px-4 py-2 bg-gray-50 hover:bg-gray-100 dark:bg-gray-700/50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl transition-colors font-medium w-full sm:w-auto justify-center cursor-pointer">
             <Languages className="w-5 h-5 shrink-0" />
             <span className="sr-only">{t("settings.languageTitle")}</span>
-            <select
+            <Select
+              inline
               value={i18n.resolvedLanguage}
               onChange={(e) => i18n.changeLanguage(e.target.value)}
               className="bg-transparent outline-none cursor-pointer font-medium"
@@ -187,7 +189,7 @@ export default function Settings({ user, setAuth }) {
                   {language.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
           <button

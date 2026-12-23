@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format is based on 
 
 Rows already turned into expenses by this bug are not repaired automatically: move them to an income category from the edit form.
 
+### Changed
+
+- **Konto's own dialogs** replace the browser's confirmation and error windows. A deletion that is refused now shows the reason in the same dialog.
+- **Dropdown arrows** are drawn by Konto, with more space from the right edge; the system picker still opens on phones.
+
 ## [2.0.3] — 2026-12-23
 
 ### Security
