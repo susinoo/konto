@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Editing an income transaction whose category was renamed or deleted** no longer turns it into an expense. A transaction keeps its type as long as its category is not changed, and the edit form now shows the saved category, marked as no longer existing, instead of displaying another one.
+- **Unknown category names** are now rejected (`400 UNKNOWN_CATEGORY`) instead of being saved as expenses, for example from a page opened before a category was renamed. API clients must send the name of an existing category when creating a transaction or changing its category.
+
+Rows already turned into expenses by this bug are not repaired automatically: move them to an income category from the edit form.
+
 ## [2.0.3] — 2026-12-23
 
 ### Security

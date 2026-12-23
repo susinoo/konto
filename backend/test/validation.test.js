@@ -13,7 +13,7 @@ before(async () => {
 const transaction = (fields) => ({
   date: "2026-01-01",
   amountCents: 100,
-  categoryName: "Bar",
+  categoryName: "Shopping",
   ...fields,
 });
 
@@ -45,7 +45,7 @@ test("transactions: type comes from the category, description is trimmed or null
   assert.equal(income.body.transaction.description, "salary");
   const expense = await agent
     .post("/api/transactions")
-    .send(transaction({ categoryName: "Bar", description: "   " }));
+    .send(transaction({ categoryName: "Shopping", description: "   " }));
   assert.equal(expense.body.transaction.type, "expense");
   assert.equal(expense.body.transaction.description, null);
 });
@@ -109,8 +109,8 @@ test("list is sorted by date, filters by year and month, years/months listed", a
 test("dashboard and analytics totals are exact in cents", async () => {
   const fresh = await register(app, "erin");
   const rows = [
-    { amountCents: 10, categoryName: "Bar" },
-    { amountCents: 20, categoryName: "Bar" },
+    { amountCents: 10, categoryName: "Shopping" },
+    { amountCents: 20, categoryName: "Shopping" },
     { amountCents: 100000, categoryName: "Income" },
   ];
   for (const row of rows) {
@@ -127,7 +127,7 @@ test("dashboard and analytics totals are exact in cents", async () => {
   assert.deepEqual(analytics.monthly, [
     { month: 4, incomeCents: 100000, expensesCents: 30, netCents: 99970 },
   ]);
-  assert.equal(analytics.monthlyByCategory[4].Bar, 30);
+  assert.equal(analytics.monthlyByCategory[4].Shopping, 30);
 });
 
 test("CSV export: no executable formulas, separators protected, format per locale", async () => {

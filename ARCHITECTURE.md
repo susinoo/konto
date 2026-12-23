@@ -99,7 +99,11 @@ Each user can have several accounts. **Categories are per user, not per account*
 
 Each category has a `type`, `income` or `expense`, chosen at creation and immutable afterwards (only `name` and `color` can be changed). A user can have any number of income categories.
 
-**The type is frozen on each transaction.** When a transaction is created or replaced, its type is resolved from the chosen category (`getCategoryType`) and written on the row. Likewise, `category_name` is a snapshot of the name rather than a live reference. Renaming or deleting a category therefore never changes past transactions.
+**The type is frozen on each transaction.** When a transaction is created, its type is resolved from the chosen category (`getCategoryType`) and written on the row. Likewise, `category_name` is a snapshot of the name rather than a live reference. Renaming or deleting a category therefore never changes past transactions, and a transaction whose category name no longer exists is a normal state.
+
+`PUT /api/transactions/:id` keeps the stored type as long as the request sends the saved `categoryName`, even if that category has since been renamed, deleted or re-created with the other type. Only a different name is looked up, and the row takes that category's type. A name the user has no category for answers `400 UNKNOWN_CATEGORY`, on `POST` as on `PUT`.
+
+In the edit form, a saved category that no longer exists stays selected as an extra option marked as such. On `UNKNOWN_CATEGORY` (a stale page) both forms reload the category list.
 
 All aggregations compare `transactions.type`, never a category name. Breakdown rows include `type`, so the frontend can split income from expenses dynamically.
 

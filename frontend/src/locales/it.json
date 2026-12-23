@@ -116,6 +116,7 @@
     "TOO_MANY_REGISTRATIONS": "Troppe registrazioni da questo indirizzo. Riprova più tardi.",
     "TOO_MANY_REQUESTS": "Troppi tentativi. Riprova tra qualche minuto.",
     "UNAUTHORIZED": "Sessione scaduta",
+    "UNKNOWN_CATEGORY": "La categoria non esiste più: scegline un'altra",
     "USERNAME_TAKEN": "Username già in uso",
     "WRONG_PASSWORD": "Password attuale non corretta",
     "generic": "Si è verificato un errore",
@@ -181,6 +182,7 @@
     "saveNewPassword": "Salva nuova password"
   },
   "transactionForm": {
+    "missingCategory": "{{name}} (non esiste più)",
     "account": "Conto",
     "amount": "Importo ({{currency}})",
     "category": "Categoria",

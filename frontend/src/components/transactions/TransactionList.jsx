@@ -53,11 +53,14 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
   const [editForm, setEditForm] = useState(EMPTY_EDIT_FORM);
   const editingTransfer = !!editTarget?.transferId;
 
-  useEffect(() => {
+  const loadCategories = () =>
     apiFetch("/api/categories")
       .then((res) => res.json())
       .then((data) => setCategories(Array.isArray(data) ? data : []))
       .catch(() => setCategories([]));
+
+  useEffect(() => {
+    loadCategories();
 
     apiFetch("/api/accounts")
       .then((res) => res.json())
@@ -207,11 +210,14 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
         setEditTarget(null);
         setRefreshTrigger((n) => n + 1);
       } else {
+        const result = await readJson(res);
+        // The list is stale: reload it and go back to the saved category.
+        if (result?.code === "UNKNOWN_CATEGORY") {
+          await loadCategories();
+          setEditForm((f) => ({ ...f, categoryName: editTarget.categoryName }));
+        }
         setEditError(
-          errorMessage(
-            await readJson(res),
-            editingTransfer ? "transfers.saveFailed" : "transactionForm.saveFailed",
-          ),
+          errorMessage(result, editingTransfer ? "transfers.saveFailed" : "transactionForm.saveFailed"),
         );
       }
     } catch {
@@ -228,6 +234,12 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
     closeEdit();
     await handleDelete(target);
   };
+
+  // The edited row's category may have been renamed or deleted since: it
+  // needs its own option, or the select would display another category.
+  const savedCategory = editTarget?.categoryName;
+  const savedCategoryMissing =
+    !!savedCategory && categories.length > 0 && !categories.some((c) => c.name === savedCategory);
 
   // Income minus expenses, like the dashboard: transfers are neither.
   const monthlyNetCents = transactions.reduce(
@@ -476,6 +488,11 @@ export default function TransactionList({ initialYear = null, initialMonth = nul
                       className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 outline-none"
                       disabled={categories.length === 0}
                     >
+                      {savedCategoryMissing && (
+                        <option value={savedCategory}>
+                          {t("transactionForm.missingCategory", { name: savedCategory })}
+                        </option>
+                      )}
                       {categories.map((category) => (
                         <option key={category.id} value={category.name}>
                           {category.name}

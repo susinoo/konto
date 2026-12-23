@@ -50,7 +50,7 @@ test("another user's accountId is rejected on reads and writes", async () => {
   const write = await bob.post("/api/transactions").send({
     date: "2026-03-06",
     amountCents: 100,
-    categoryName: "Bar",
+    categoryName: "Shopping",
     accountId: aliceAccount.id,
   });
   assert.equal(write.status, 400);
@@ -59,7 +59,7 @@ test("another user's accountId is rejected on reads and writes", async () => {
 test("writes: bob cannot modify or delete alice's data", async () => {
   const put = await bob
     .put(`/api/transactions/${aliceTransaction.id}`)
-    .send({ date: "2026-03-05", amountCents: 0, categoryName: "Bar" });
+    .send({ date: "2026-03-05", amountCents: 0, categoryName: "Shopping" });
   assert.equal(put.status, 404);
   assert.equal((await bob.delete(`/api/transactions/${aliceTransaction.id}`)).status, 404);
   assert.equal(

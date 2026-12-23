@@ -147,6 +147,7 @@ const ERROR_MESSAGES = {
   TOO_MANY_REGISTRATIONS: "Too many registrations from this address, try again later",
   TOO_MANY_REQUESTS: "Too many attempts, try again later",
   UNAUTHORIZED: "Not authenticated",
+  UNKNOWN_CATEGORY: "This category does not exist",
   USERNAME_TAKEN: "This username is already taken",
   WRONG_PASSWORD: "The current password is incorrect",
 };
@@ -441,13 +442,13 @@ function getDefaultAccountId(userId) {
   );
 }
 
-// The transaction type is frozen from the chosen category at write time. An
-// unknown (e.g. just deleted) category defaults to 'expense'.
+// The transaction type is frozen from the chosen category at write time.
+// Returns null when the user has no category with that name.
 function getCategoryType(userId, categoryName) {
   const row = db
     .prepare("SELECT type FROM categories WHERE user_id = ? AND name = ?")
     .get(userId, categoryName);
-  return row?.type === "income" ? "income" : "expense";
+  return row?.type ?? null;
 }
 
 // Optional account filter: empty when accountId is absent (all accounts),
@@ -946,6 +947,9 @@ app.post("/api/transactions", (req, res) => {
     if (!accountId) return sendError(res, 400, "NO_ACCOUNT");
   }
 
+  const type = getCategoryType(userId, fields.categoryName);
+  if (!type) return sendError(res, 400, "UNKNOWN_CATEGORY");
+
   const id = db
     .prepare(
       `INSERT INTO transactions
@@ -957,7 +961,7 @@ app.post("/api/transactions", (req, res) => {
       accountId,
       fields.date,
       fields.amountCents,
-      getCategoryType(userId, fields.categoryName),
+      type,
       fields.categoryName,
       fields.description,
     ).lastInsertRowid;
@@ -977,23 +981,33 @@ app.put("/api/transactions/:id", (req, res) => {
     return sendError(res, 400, "INVALID_ACCOUNT");
   if (isTransferRow(req.params.id, userId)) return sendError(res, 400, "IS_TRANSFER");
 
-  const info = db
-    .prepare(
-      `UPDATE transactions SET date = ?, amount_cents = ?, type = ?, category_name = ?,
-         description = ?, account_id = COALESCE(?, account_id)
-       WHERE id = ? AND user_id = ?`,
-    )
-    .run(
-      fields.date,
-      fields.amountCents,
-      getCategoryType(userId, fields.categoryName),
-      fields.categoryName,
-      fields.description,
-      accountId || null,
-      req.params.id,
-      userId,
-    );
-  if (info.changes === 0) return sendError(res, 404, "NOT_FOUND");
+  const existing = db
+    .prepare("SELECT type, category_name FROM transactions WHERE id = ? AND user_id = ?")
+    .get(req.params.id, userId);
+  if (!existing) return sendError(res, 404, "NOT_FOUND");
+
+  // Keeping the category name keeps the stored type: the category may have
+  // been renamed, deleted or re-created with the other type since.
+  const type =
+    fields.categoryName === existing.category_name
+      ? existing.type
+      : getCategoryType(userId, fields.categoryName);
+  if (!type) return sendError(res, 400, "UNKNOWN_CATEGORY");
+
+  db.prepare(
+    `UPDATE transactions SET date = ?, amount_cents = ?, type = ?, category_name = ?,
+       description = ?, account_id = COALESCE(?, account_id)
+     WHERE id = ? AND user_id = ?`,
+  ).run(
+    fields.date,
+    fields.amountCents,
+    type,
+    fields.categoryName,
+    fields.description,
+    accountId || null,
+    req.params.id,
+    userId,
+  );
 
   const row = db.prepare(`${TRANSACTIONS_SELECT} WHERE t.id = ?`).get(req.params.id);
   res.json({ ok: true, transaction: toTransaction(row) });

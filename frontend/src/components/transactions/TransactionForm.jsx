@@ -32,16 +32,21 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
 
-  useEffect(() => {
+  const loadCategories = () =>
     apiFetch("/api/categories")
       .then((res) => res.json())
       .then((data) => {
-        if (data?.length > 0) {
-          setCategories(data);
-          setForm((prev) => (prev.categoryName ? prev : { ...prev, categoryName: data[0].name }));
-        }
+        if (data?.length > 0) setCategories(data);
+        return data;
       })
       .catch((err) => console.error("Failed to load categories:", err));
+
+  useEffect(() => {
+    loadCategories().then((data) => {
+      if (data?.length > 0) {
+        setForm((prev) => (prev.categoryName ? prev : { ...prev, categoryName: data[0].name }));
+      }
+    });
 
     apiFetch("/api/accounts")
       .then((res) => res.json())
@@ -129,6 +134,11 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
         });
         setTimeout(() => setMessage({ text: "", type: "" }), 3000);
       } else {
+        // The list is stale: reload it and have the user choose again.
+        if (result?.code === "UNKNOWN_CATEGORY") {
+          await loadCategories();
+          setForm((prev) => ({ ...prev, categoryName: "" }));
+        }
         setMessage({
           text: errorMessage(result, isTransfer ? "transfers.saveFailed" : "transactionForm.saveFailed"),
           type: "error",
@@ -289,6 +299,8 @@ export default function TransactionForm({ onTransactionAdded, onClose }) {
                 onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
                 disabled={categories.length === 0}
               >
+                {/* Without it the select would display the first category. */}
+                {!form.categoryName && <option value="">—</option>}
                 {categories.map((category) => (
                   <option key={category.id} value={category.name}>
                     {category.name}
