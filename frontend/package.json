@@ -12,7 +12,7 @@
     "i18n:check": "node scripts/check-i18n.js"
   },
   "dependencies": {
-    "i18next": "^26.4.4",
+    "i18next": "^27.2.16",
     "i18next-browser-languagedetector": "^8.3.1",
     "lucide-react": "^1.85.0",
     "react": "^19.3.1",
